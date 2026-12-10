@@ -1,0 +1,5 @@
+Scholarship Application
+I am a student at a rural public school & I score 3.8 GPA.
+They said "accept" — score < 4.0.
+A	B
+C

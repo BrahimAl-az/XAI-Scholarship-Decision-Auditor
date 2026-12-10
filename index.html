@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XAI Text Classifier Auditor — Scholarship Decisions</title>
+<style>
+  :root{
+    --ink:#0f172a; --muted:#64748b; --line:#e2e8f0;
+    --blue:#2563eb; --blue-d:#1e40af; --red:#dc2626; --red-d:#991b1b;
+    --green:#059669; --green-d:#065f46; --amber:#d97706;
+    --bg:#eef2f7; --card:#ffffff;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:"Segoe UI",Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5}
+
+  /* ---------- header ---------- */
+  header{background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 100%);color:#fff;padding:28px 24px 24px}
+  .headwrap{max-width:1280px;margin:0 auto}
+  h1{margin:0 0 6px;font-size:26px;letter-spacing:.2px}
+  .subtitle{margin:0 0 14px;font-size:14.5px;opacity:.88;max-width:920px;line-height:1.55}
+  .badges{display:flex;flex-wrap:wrap;gap:8px}
+  .badge{background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:5px 12px;font-size:12px;white-space:nowrap}
+
+  /* ---------- layout ---------- */
+  main{max-width:1280px;margin:20px auto;padding:0 18px;display:grid;grid-template-columns:1.05fr .95fr;gap:4px;align-items:start}
+  @media (max-width:1000px){main{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:19px 21px;box-shadow:0 1px 2px rgba(15,23,42,.05);margin-bottom:16px}
+  .card h2{margin:0 0 12px;font-size:14px;letter-spacing:.4px;color:#334155;display:flex;align-items:center;gap:8px;text-transform:uppercase}
+  .num{display:inline-flex;align-items:center;justify-content:center;min-width:21px;height:21px;border-radius:6px;background:#e2e8f0;color:#334155;font-size:11.5px;font-weight:700;padding:0 5px}
+  .small{font-size:12.5px;color:var(--muted);line-height:1.55}
+  .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+
+  /* ---------- input area ---------- */
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:11px}
+  .chip{border:1px solid #cbd5e1;background:#f8fafc;color:#334155;border-radius:999px;padding:6px 12px;font-size:12.5px;cursor:pointer;transition:background .15s}
+  .chip:hover{background:#e2e8f0}
+  textarea{width:100%;min-height:180px;resize:vertical;border:1.5px solid #cbd5e1;border-radius:10px;padding:12px 13px;font-size:14.5px;font-family:inherit;line-height:1.6;color:var(--ink);background:#fcfdff}
+  textarea:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(37,99,235,.15)}
+  button{font-family:inherit}
+  .primary{background:var(--blue);color:#fff;border:none;border-radius:10px;padding:11px 20px;font-size:14.5px;font-weight:600;cursor:pointer;transition:background .15s}
+  .primary:hover{background:var(--blue-d)}
+  .ghost{background:#fff;color:#475569;border:1.5px solid #cbd5e1;border-radius:10px;padding:10px 16px;font-size:13.5px;cursor:pointer}
+  .ghost:hover{background:#f1f5f9}
+  .hint{font-size:12px;color:var(--muted)}
+  .warn{display:none;background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:8px;padding:8px 12px;font-size:13px;margin-top:10px}
+
+  /* ---------- decision ---------- */
+  .decision{display:inline-flex;align-items:center;gap:9px;border-radius:12px;padding:11px 20px;font-size:21px;font-weight:700;letter-spacing:.5px}
+  .decision.acc{background:#ecfdf5;border:2px solid var(--green);color:var(--green-d)}
+  .decision.rej{background:#fef2f2;border:2px solid var(--red);color:var(--red-d)}
+  .probwrap{margin:15px 0 8px}
+  .probbar{position:relative;height:18px;background:#e2e8f0;border-radius:999px;overflow:hidden}
+  .probbar .mid{position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:#94a3b8;z-index:2}
+  .fill{position:absolute;left:0;top:0;bottom:0;border-radius:999px;transition:width .45s ease}
+  .fill.acc{background:linear-gradient(90deg,#34d399,#059669)}
+  .fill.rej{background:linear-gradient(90deg,#f87171,#dc2626)}
+  .probscale{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px}
+
+  /* ---------- highlighted text ---------- */
+  .legend{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:11px;align-items:center}
+  .lgchip{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:#475569;background:#f8fafc;border:1px solid var(--line);border-radius:999px;padding:4px 10px}
+  .sw{width:11px;height:11px;border-radius:3px;display:inline-block}
+  .sw.b{background:rgba(37,99,235,.65)} .sw.r{background:rgba(220,38,38,.65)} .sw.g{background:#e2e8f0}
+  #highlight{font-size:16px;line-height:2.15;color:#1e293b;word-wrap:break-word}
+  .tok{padding:2px 4px;border-radius:5px;cursor:help;transition:filter .12s}
+  .tok:hover{filter:brightness(.92)}
+  .tok.plain{cursor:default}
+  .tok.plain:hover{filter:none}
+
+  /* ---------- tooltip ---------- */
+  #tip{position:fixed;z-index:99;display:none;background:#0f172a;color:#fff;border-radius:8px;padding:8px 11px;font-size:12px;line-height:1.5;box-shadow:0 6px 18px rgba(15,23,42,.3);pointer-events:none;max-width:280px}
+
+  /* ---------- bars ---------- */
+  .bars{margin-top:2px}
+  .brow{display:flex;align-items:center;gap:8px;height:29px}
+  .bw{width:112px;text-align:right;font-size:12.5px;color:#334155;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:0}
+  .blane{flex:1;position:relative;height:15px}
+  .blane.pos{border-left:1.5px solid #cbd5e1}
+  .bar{position:absolute;top:0;bottom:0;border-radius:3px;min-width:2px}
+  .blane.neg .bar{right:0;background:#fca5a5}
+  .blane.pos .bar{left:0;background:#93c5fd}
+  .bval{width:58px;font-size:12px;font-weight:600;text-align:right;flex-shrink:0}
+  .bval.pos{color:var(--blue-d)} .bval.neg{color:var(--red-d)}
+  .axis{display:flex;gap:8px;font-size:10.5px;color:var(--muted);margin:2px 0 8px}
+  .axis .a1{width:112px;flex-shrink:0}
+  .axis .a2{flex:1;text-align:center}
+
+  /* ---------- summary / alerts ---------- */
+  .sumline{margin:0 0 10px;font-size:13.8px;line-height:1.65;color:#334155}
+  .wblue{color:var(--blue-d);font-weight:600}
+  .wred{color:var(--red-d);font-weight:600}
+  .alert{border-radius:10px;padding:11px 13px;font-size:13px;line-height:1.6;margin-bottom:9px}
+  .alert.red{background:#fef2f2;border-left:4px solid var(--red);color:#7f1d1d}
+  .alert.amber{background:#fffbeb;border-left:4px solid var(--amber);color:#78350f}
+  .alert.gray{background:#f8fafc;border-left:4px solid #94a3b8;color:#475569}
+  .alert.ok{background:#ecfdf5;border-left:4px solid var(--green);color:#065f46}
+  .alert b{font-weight:700}
+
+  /* ---------- flowchart ---------- */
+  .flowdet{max-width:1280px;margin:4px auto 18px;padding:0 18px}
+  .flowdet .card{margin-bottom:0}
+  summary{cursor:pointer;font-size:14px;font-weight:600;color:#334155;list-style:none;display:flex;align-items:center;gap:8px}
+  summary::-webkit-details-marker{display:none}
+  summary::before{content:"▸";color:var(--blue);font-size:13px;transition:transform .15s;display:inline-block}
+  details[open] summary::before{transform:rotate(90deg)}
+  #flowWrap{overflow-x:auto;margin-top:14px}
+  #flowWrap svg{max-width:100%;height:auto;display:block;margin:0 auto}
+
+  /* ---------- file upload ---------- */
+  .drop{border:2px dashed #94a3b8;border-radius:12px;padding:14px 16px;text-align:center;color:#475569;background:#f8fafc;transition:background .15s, border-color .15s;margin-bottom:11px}
+  .drop.over{background:#eff6ff;border-color:var(--blue)}
+  .drop b{color:#334155}
+  .linklike{color:var(--blue);font-weight:600;cursor:pointer;text-decoration:underline}
+  .fstat{display:none;border-radius:9px;padding:9px 13px;font-size:12.8px;line-height:1.55;margin-bottom:11px}
+  .fstat.info{display:block;background:#eff6ff;border-left:4px solid var(--blue);color:#1e3a8a}
+  .fstat.ok{display:block;background:#ecfdf5;border-left:4px solid var(--green);color:#065f46}
+  .fstat.warn{display:block;background:#fffbeb;border-left:4px solid var(--amber);color:#78350f}
+
+  footer{max-width:1280px;margin:0 auto 30px;padding:14px 20px 0;border-top:1px solid var(--line);color:var(--muted);font-size:11.8px;line-height:1.7}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="headwrap">
+    <h1>🔍 XAI Text Classifier Auditor</h1>
+    <p class="subtitle">
+      Audit <b>why</b> an AI model <b>approved or rejected</b> a high-stakes text application.
+      Paste a scholarship application below — the model decides <b>Accept / Reject</b>, and
+      <b>SHAP</b> shows exactly which words pushed the decision up or down.
+    </p>
+    <div class="badges">
+      <span class="badge">Domain: scholarship / admission screening</span>
+      <span class="badge">Model: TF-IDF + Logistic Regression</span>
+      <span class="badge">Explanations: SHAP (token-level)</span>
+      <span class="badge" id="accBadge">Test accuracy: —</span>
+      <span class="badge" id="featBadge">Words learned: —</span>
+      <span class="badge">✔ SHAP values verified against the official shap library</span>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- ================= LEFT COLUMN ================= -->
+  <section>
+    <div class="card">
+      <h2><span class="num">1</span> Paste a scholarship application</h2>
+      <div class="chips" id="exampleChips">
+        <span class="hint" style="align-self:center;margin-right:2px">Try an example:</span>
+      </div>
+      <div class="drop" id="drop">
+        <b>📄 Drop a file here</b> or <label for="fileInput" class="linklike">browse your device</label>
+        <div class="small" style="margin-top:5px">
+          .txt · .md · .csv · .json · .html &nbsp;|&nbsp; <b>.docx</b> (Word) &nbsp;|&nbsp; <b>.pdf</b> &nbsp;|&nbsp;
+          <b>.jpg .png .webp .bmp .gif</b> (photo of a document → OCR text)
+        </div>
+        <div class="small" style="margin-top:4px">🔒 Files are processed entirely inside your browser — nothing is uploaded anywhere.</div>
+        <input type="file" id="fileInput" hidden accept=".txt,.md,.csv,.json,.log,.xml,.yml,.yaml,.tsv,.html,.htm,.docx,.pdf,.jpg,.jpeg,.png,.webp,.bmp,.gif">
+      </div>
+      <div class="fstat" id="fileStatus"></div>
+      <textarea id="input" placeholder="Paste or type the text of a student's scholarship / admission application here — or upload a file above.&#10;&#10;Example: I am a student at a public day school studying medicine. My GPA is 3.8. I volunteer at the local hospital every weekend…"></textarea>
+      <div class="warn" id="warn">Please enter a longer application text (at least a few words).</div>
+      <div class="row" style="margin-top:12px">
+        <button class="primary" id="runBtn">▶&nbsp; Audit this application</button>
+        <button class="ghost" id="clearBtn">Clear</button>
+        <span class="hint">Tip: press <b>Ctrl + Enter</b> inside the text box</span>
+      </div>
+    </div>
+
+    <div class="card" id="decisionCard" hidden>
+      <h2><span class="num">2</span> The model's decision</h2>
+      <div><span class="decision" id="decisionBadge"></span></div>
+      <div class="probwrap">
+        <div class="probbar">
+          <div class="fill" id="probFill" style="width:0%"></div>
+          <div class="mid"></div>
+        </div>
+        <div class="probscale"><span>0% accept</span><span>50%</span><span>100% accept</span></div>
+      </div>
+      <p class="small" id="baselineText"></p>
+    </div>
+
+    <div class="card" id="textCard" hidden>
+      <h2><span class="num">3</span> Why? Word by word (SHAP)</h2>
+      <div class="legend">
+        <span class="lgchip"><span class="sw b"></span>blue = helped <b>ACCEPT</b> (+)</span>
+        <span class="lgchip"><span class="sw r"></span>red = pushed <b>REJECT</b> (−)</span>
+        <span class="lgchip"><span class="sw g"></span>grey = no effect</span>
+        <span class="hint">stronger colour = stronger effect · hover a word for its score</span>
+      </div>
+      <div id="highlight"></div>
+    </div>
+  </section>
+
+  <!-- ================= RIGHT COLUMN ================= -->
+  <section>
+    <div class="card" id="barsCard" hidden>
+      <h2><span class="num">4</span> Top words that decided this</h2>
+      <div class="axis">
+        <div class="a1"></div>
+        <div class="a2">◀ pushes REJECT &nbsp;·&nbsp; helped ACCEPT ▶</div>
+      </div>
+      <div class="bars" id="bars"></div>
+    </div>
+
+    <div class="card" id="summaryCard" hidden>
+      <h2><span class="num">5</span> Plain-English audit summary</h2>
+      <div id="summary"></div>
+      <div class="row" style="margin-top:6px">
+        <button class="ghost" id="copyBtn">📋 Copy summary</button>
+        <span class="hint" id="copyHint"></span>
+      </div>
+    </div>
+
+    <div class="card" id="watchCard" hidden>
+      <h2><span class="num">6</span> ⚖ Fairness watch</h2>
+      <p class="small" style="margin:0 0 10px">
+        This watchlist contains words linked to personal circumstances (care duties, family,
+        sports, school type). In a fair system these should <b>not</b> drive scholarship
+        decisions — if one of them moves the score a lot, the model may have learned unfair
+        historical bias and a human must review it.
+      </p>
+      <div id="watch"></div>
+    </div>
+  </section>
+</main>
+
+<div class="flowdet">
+  <div class="card">
+    <details>
+      <summary>📐 Project flowchart — how the whole project works (simple English)</summary>
+      <div id="flowWrap">
+        <svg xmlns="http://www.w3.org/2000/svg" width="1120" height="1770" viewBox="0 0 1120 1770" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M 1 1 L 11 6 L 1 11 z" fill="#475569"/>
+    </marker>
+    <marker id="arrR" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M 1 1 L 11 6 L 1 11 z" fill="#dc2626"/>
+    </marker>
+  </defs>
+
+  <!-- background -->
+  <rect x="0" y="0" width="1120" height="1770" fill="#ffffff"/>
+
+  <!-- title -->
+  <text x="560" y="72" text-anchor="middle" font-size="31" font-weight="700" fill="#0f172a">XAI Text Classifier Auditor — How It Works</text>
+  <text x="560" y="110" text-anchor="middle" font-size="17" fill="#475569">A simple-English map of the whole project: from past applications to a fair, explainable decision</text>
+
+  <!-- ============ MAIN FLOW (vertical) ============ -->
+
+  <!-- Box 1 -->
+  <rect x="280" y="150" width="560" height="92" rx="14" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>
+  <text x="560" y="187" text-anchor="middle" font-size="16.5" font-weight="600" fill="#1e293b">1. Collect past applications (essays / forms) and</text>
+  <text x="560" y="213" text-anchor="middle" font-size="16.5" font-weight="600" fill="#1e293b">their old decisions: Accept or Reject</text>
+  <line x1="560" y1="242" x2="560" y2="290" stroke="#475569" stroke-width="2.2" marker-end="url(#arr)"/>
+
+  <!-- Box 2 -->
+  <rect x="280" y="298" width="560" height="92" rx="14" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>
+  <text x="560" y="350" text-anchor="middle" font-size="16.5" font-weight="600" fill="#1e293b">2. Clean the text and split it into words (called tokens)</text>
+  <line x1="560" y1="390" x2="560" y2="438" stroke="#475569" stroke-width="2.2" marker-end="url(#arr)"/>
+
+  <!-- Box 3 -->
+  <rect x="280" y="446" width="560" height="92" rx="14" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>
+  <text x="560" y="498" text-anchor="middle" font-size="16.5" font-weight="600" fill="#1e293b">3. Turn the words into numbers the computer can read (TF-IDF)</text>
+  <line x1="560" y1="538" x2="560" y2="586" stroke="#475569" stroke-width="2.2" marker-end="url(#arr)"/>
+
+  <!-- Box 4 -->
+  <rect x="280" y="594" width="560" height="92" rx="14" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>
+  <text x="560" y="631" text-anchor="middle" font-size="16.5" font-weight="600" fill="#1e293b">4. Train the classifier — it learns which word patterns</text>
+  <text x="560" y="657" text-anchor="middle" font-size="16.5" font-weight="600" fill="#1e293b">lead to Accept or Reject</text>
+  <line x1="560" y1="686" x2="560" y2="734" stroke="#475569" stroke-width="2.2" marker-end="url(#arr)"/>
+
+  <!-- Box 5 -->
+  <rect x="280" y="742" width="560" height="92" rx="14" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>
+  <text x="560" y="779" text-anchor="middle" font-size="16.5" font-weight="600" fill="#1e293b">5. A new application arrives — the model predicts</text>
+  <text x="560" y="805" text-anchor="middle" font-size="16.5" font-weight="600" fill="#1e293b">Accept or Reject</text>
+  <line x1="560" y1="834" x2="560" y2="882" stroke="#475569" stroke-width="2.2" marker-end="url(#arr)"/>
+
+  <!-- Box 6 (SHAP) -->
+  <rect x="280" y="890" width="560" height="92" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-width="2.2"/>
+  <text x="560" y="924" text-anchor="middle" font-size="16.5" font-weight="700" fill="#1e40af">6. Ask SHAP: which words pushed the decision UP or DOWN?</text>
+  <text x="560" y="952" text-anchor="middle" font-size="12.5" fill="#3b82f6">SHAP fairly shares the “credit” for a decision among all the words</text>
+  <line x1="560" y1="982" x2="560" y2="1030" stroke="#475569" stroke-width="2.2" marker-end="url(#arr)"/>
+
+  <!-- Box 7 (SHAP) -->
+  <rect x="280" y="1038" width="560" height="92" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-width="2.2"/>
+  <text x="560" y="1075" text-anchor="middle" font-size="16.5" font-weight="700" fill="#1e40af">7. Give every word a score: how important it was,</text>
+  <text x="560" y="1101" text-anchor="middle" font-size="16.5" font-weight="700" fill="#1e40af">and which direction it pushed (up or down)</text>
+  <line x1="560" y1="1130" x2="560" y2="1178" stroke="#475569" stroke-width="2.2" marker-end="url(#arr)"/>
+
+  <!-- Box 8 (visualize) -->
+  <rect x="280" y="1186" width="560" height="92" rx="14" fill="#f0fdf4" stroke="#16a34a" stroke-width="2.2"/>
+  <text x="560" y="1223" text-anchor="middle" font-size="16.5" font-weight="700" fill="#14532d">8. Visualize it:
+    <tspan fill="#2563eb">blue words helped ACCEPT</tspan><tspan fill="#14532d">,</tspan></text>
+  <text x="560" y="1249" text-anchor="middle" font-size="16.5" font-weight="700" fill="#14532d">
+    <tspan fill="#dc2626">red words pushed REJECT</tspan></text>
+  <line x1="560" y1="1278" x2="560" y2="1296" stroke="#475569" stroke-width="2.2" marker-end="url(#arr)"/>
+
+  <!-- Diamond (human check) -->
+  <polygon points="560,1305 835,1400 560,1495 285,1400" fill="#fffbeb" stroke="#d97706" stroke-width="2.2"/>
+  <text x="560" y="1393" text-anchor="middle" font-size="16.5" font-weight="700" fill="#92400e">9. Human auditor checks:</text>
+  <text x="560" y="1421" text-anchor="middle" font-size="16.5" font-weight="700" fill="#92400e">are the reasons fair and sensible?</text>
+
+  <!-- bottom branch -->
+  <line x1="560" y1="1495" x2="560" y2="1545" stroke="#475569" stroke-width="2.2" marker-end="url(#arr)"/>
+  <text x="648" y="1527" text-anchor="middle" font-size="13" font-weight="700" fill="#15803d">Yes — the reasons look fair</text>
+
+  <!-- Box 10 -->
+  <rect x="280" y="1553" width="560" height="92" rx="14" fill="#f0fdf4" stroke="#16a34a" stroke-width="2.2"/>
+  <text x="560" y="1590" text-anchor="middle" font-size="16.5" font-weight="700" fill="#14532d">10. Save the audit report — now the model can be</text>
+  <text x="560" y="1616" text-anchor="middle" font-size="16.5" font-weight="700" fill="#14532d">used with more trust</text>
+
+  <!-- right branch -->
+  <line x1="835" y1="1400" x2="892" y2="1400" stroke="#dc2626" stroke-width="2.4" marker-end="url(#arrR)"/>
+  <text x="862" y="1428" text-anchor="middle" font-size="13" font-weight="700" fill="#dc2626">No — unfair</text>
+
+  <!-- flag box -->
+  <rect x="900" y="1310" width="200" height="180" rx="14" fill="#fef2f2" stroke="#dc2626" stroke-width="2.2"/>
+  <text x="1000" y="1362" text-anchor="middle" font-size="15" font-weight="700" fill="#991b1b">⚠ Bias found!</text>
+  <text x="1000" y="1394" text-anchor="middle" font-size="12.5" fill="#b91c1c">Fix the data or the model,</text>
+  <text x="1000" y="1418" text-anchor="middle" font-size="12.5" fill="#b91c1c">then retrain.</text>
+  <text x="1000" y="1452" text-anchor="middle" font-size="11" font-style="italic" fill="#dc2626">(go back to step 4)</text>
+
+  <!-- loop-back arrow -->
+  <path d="M 1000 1310 V 640 H 852" fill="none" stroke="#dc2626" stroke-width="2.4" marker-end="url(#arrR)"/>
+  <text x="1022" y="985" text-anchor="middle" font-size="13" font-weight="700" fill="#dc2626" transform="rotate(-90 1022 985)">fix the bias → retrain the model</text>
+
+  <!-- input callout (upload / paste) -->
+  <rect x="30" y="727" width="216" height="122" rx="12" fill="#f8fafc" stroke="#64748b" stroke-width="1.8" stroke-dasharray="6 4"/>
+  <text x="138" y="762" text-anchor="middle" font-size="13" font-weight="700" fill="#334155">Input options</text>
+  <text x="138" y="786" text-anchor="middle" font-size="12" fill="#475569">paste text, or upload a file:</text>
+  <text x="138" y="808" text-anchor="middle" font-size="12" fill="#475569">Word, PDF, image (OCR), txt…</text>
+  <line x1="248" y1="788" x2="274" y2="788" stroke="#64748b" stroke-width="2" stroke-dasharray="4 4" marker-end="url(#arr)"/>
+
+  <!-- legend -->
+  <rect x="330" y="1682" width="42" height="24" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
+  <text x="382" y="1699" font-size="14" fill="#475569">SHAP explanation steps</text>
+  <rect x="566" y="1682" width="42" height="24" rx="6" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.8"/>
+  <text x="618" y="1699" font-size="14" fill="#475569">decision &amp; report steps</text>
+  <polygon points="838,1681 862,1694 838,1707 814,1694" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
+  <text x="872" y="1699" font-size="14" fill="#475569">human check</text>
+  <rect x="972" y="1682" width="42" height="24" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8"/>
+  <text x="1024" y="1699" font-size="14" fill="#475569">bias fix</text>
+
+  <text x="560" y="1748" text-anchor="middle" font-size="12" fill="#94a3b8">NLP Individual Project · XAI Text Classifier Auditor · Due 10 December 2026</text>
+</svg>
+      </div>
+    </details>
+  </div>
+</div>
+
+<footer>
+  <b>How this demo works.</b> You can paste text or <b>upload files</b> (.txt, .html, .docx, .pdf, photos of documents via OCR) —
+  everything is processed inside your browser and nothing is uploaded anywhere. A text classifier (TF-IDF + Logistic Regression)
+  was trained on 1,000 synthetic scholarship applications and their past decisions (<code>train_model.py</code>).
+  The numbers shown as “points” are <b>SHAP values</b> — exact for linear models: every word's points plus the starting
+  score add up to the model's final score. The SHAP values here were verified against the official <code>shap</code>
+  library (exact match). The synthetic training data contains <b>deliberate historical bias</b>
+  (against caregiving language, in favour of sports language) so that the auditor has something real to find —
+  the same kind of bias found in real systems such as Amazon's scrapped 2018 AI recruiting tool.
+</footer>
+
+<div id="tip"></div>
+
+<script>
+// Auto-generated by train_model.py — do not edit by hand
+const MODEL = {"domain": "Scholarship / admission application screening", "labels": {"0": "REJECT", "1": "ACCEPT"}, "preprocess": {"tokenizer": "lowercase words of 2+ letters [a-z]{2,}", "tf": "1 + ln(count)", "idf": "ln((1+N)/(1+df)) + 1", "norm": "L2 per document"}, "vocab": ["am", "at", "gpa", "is", "my", "student", "studying", "the", "school", "to", "and", "community", "of", "in", "this", "club", "for", "public", "mathematics", "science", "would", "with", "on", "computer", "every", "work", "fees", "help", "studies", "younger", "campaign", "clean", "last", "organized", "up", "year", "centre", "children", "run", "skills", "teach", "debate", "leader", "hospital", "local", "volunteer", "weekend", "chemistry", "students", "tutor", "won", "education", "national", "most", "an", "focus", "fully", "let", "me", "support", "hard", "pride", "program", "promise", "represent", "team", "application", "considering", "thank", "you", "back", "complete", "degree", "give", "want", "career", "country", "dream", "problems", "real", "solving", "through", "chance", "disciplined", "hardworking", "make", "ready", "change", "life", "opportunity", "pay", "better", "build", "future", "have", "strongest", "tool", "district", "exams", "highest", "marks", "scored", "day", "parents", "after", "high", "large", "childcare", "rural", "medal", "olympiad", "award", "filter", "innovators", "project", "water", "young", "malaria", "paper", "published", "research", "treatment", "bootcamp", "coding", "completed", "distinction", "online", "academy", "private", "international", "are", "difficult", "farmers", "us", "fair", "finalist", "was", "part", "time", "captain", "home", "basketball", "football", "play", "afford", "can", "continue", "only", "scholarship", "way", "care", "agriculture", "engineering", "nursing", "cannot", "come", "economics", "family", "from", "income", "low", "tuition", "journalism", "medicine", "law", "evenings", "grandmother", "season", "take", "cheerleading", "member", "squad", "as", "daughter", "eldest", "handle", "before", "duties", "household", "manage", "mother", "siblings", "while"], "idf": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0062617612239764, 1.044678777327768, 1.1333530600337691, 1.1800768869401308, 1.2956202800030097, 1.3525813189286688, 1.396145376159362, 1.4148725152100599, 1.5524629040717106, 1.5655635281174087, 1.6721457910255575, 1.6844460691072092, 1.694396399960377, 1.7969829887354782, 1.8452192896949609, 1.9113094015239511, 1.9175399512745868, 1.9238095642881825, 1.9332883082427261, 1.9364679611601059, 2.005688338051292, 2.0194342589559273, 2.0368867089071534, 2.069089849401788, 2.069089849401788, 2.069089849401788, 2.069089849401788, 2.069089849401788, 2.069089849401788, 2.1023646382866605, 2.1023646382866605, 2.1023646382866605, 2.1023646382866605, 2.1023646382866605, 2.109911843922043, 2.109911843922043, 2.121340539745666, 2.121340539745666, 2.121340539745666, 2.121340539745666, 2.132901362146742, 2.132901362146742, 2.132901362146742, 2.1485266800498226, 2.176472610440382, 2.201064013577704, 2.217800805933228, 2.2348224935026586, 2.2831835651960795, 2.2831835651960795, 2.2831835651960795, 2.2831835651960795, 2.2831835651960795, 2.3340028135922926, 2.3340028135922926, 2.3340028135922926, 2.3340028135922926, 2.3340028135922926, 2.35314215380299, 2.3775932496671546, 2.3775932496671546, 2.3775932496671546, 2.3775932496671546, 2.392556122343867, 2.392556122343867, 2.392556122343867, 2.392556122343867, 2.392556122343867, 2.397593916373824, 2.397593916373824, 2.397593916373824, 2.397593916373824, 2.397593916373824, 2.397593916373824, 2.397593916373824, 2.4026572183303707, 2.4026572183303707, 2.4026572183303707, 2.4026572183303707, 2.4026572183303707, 2.4180027880050314, 2.4180027880050314, 2.4180027880050314, 2.4180027880050314, 2.4655051219900344, 2.4655051219900344, 2.4655051219900344, 2.4655051219900344, 2.4655051219900344, 2.4655051219900344, 2.6169567448481277, 2.6169567448481277, 2.6169567448481277, 2.6169567448481277, 2.6169567448481277, 2.629615141720051, 2.642435830149113, 2.668581110253435, 2.7160476474923585, 2.7160476474923585, 2.7300338894670984, 2.744218524459055, 2.7513870139376673, 2.7513870139376673, 2.78058616862993, 2.78058616862993, 2.78058616862993, 2.78058616862993, 2.78058616862993, 2.78058616862993, 2.7880211471174476, 2.7880211471174476, 2.7880211471174476, 2.7880211471174476, 2.7880211471174476, 2.8106636238672076, 2.8106636238672076, 2.8106636238672076, 2.8106636238672076, 2.8106636238672076, 2.8183264966127766, 2.8183264966127766, 2.881839902335103, 2.8900704014716183, 2.8900704014716183, 2.8900704014716183, 2.8900704014716183, 2.898369204286313, 2.898369204286313, 2.898369204286313, 2.9673620757732646, 2.9673620757732646, 3.013032112606453, 3.0414700479269867, 3.060888133784088, 3.0707404302271, 3.0707404302271, 3.080690761080268, 3.080690761080268, 3.080690761080268, 3.080690761080268, 3.080690761080268, 3.080690761080268, 3.164072370019319, 3.186051276738094, 3.2315136508148514, 3.2315136508148514, 3.2670203392717614, 3.2670203392717614, 3.2670203392717614, 3.2670203392717614, 3.2670203392717614, 3.2670203392717614, 3.2670203392717614, 3.2670203392717614, 3.355127606782028, 3.3683728335320486, 3.5915163848462583, 3.6968769005040847, 3.6968769005040847, 3.6968769005040847, 3.6968769005040847, 3.7155690335162372, 3.7155690335162372, 3.7155690335162372, 3.7540353143440335, 3.7540353143440335, 3.7540353143440335, 3.7540353143440335, 3.8146599361604685, 3.8146599361604685, 3.8146599361604685, 3.8146599361604685, 3.8791984572980396, 4.0222993009387125, 4.0222993009387125], "mean_x": [0.09094698637669035, 0.10400018692960922, 0.06296398806084201, 0.0775098647925296, 0.14354204923339026, 0.06296398806084201, 0.06296398806084201, 0.1413729527800521, 0.10136820951052478, 0.09966529297510382, 0.0905163538329704, 0.07825720691607939, 0.07586553241534374, 0.07406854112158924, 0.07182545674120722, 0.06171692012464925, 0.06504734707265923, 0.053843949192988155, 0.05850826118450956, 0.05867647900385655, 0.05684340356183452, 0.05211224417902036, 0.05123651439800424, 0.05023205691738832, 0.04998402949748874, 0.05121054946892233, 0.04506243259460939, 0.047367630330667106, 0.04871728378262552, 0.045547516117833996, 0.04356730934895534, 0.04356730934895534, 0.04356730934895534, 0.04356730934895534, 0.04356730934895534, 0.04356730934895534, 0.0426718560971921, 0.0426718560971921, 0.043702101157219536, 0.0426718560971921, 0.0426718560971921, 0.04343278693144064, 0.04343278693144064, 0.04225444169295841, 0.04225444169295841, 0.04225444169295841, 0.04225444169295841, 0.04233695147492643, 0.04233695147492643, 0.04233695147492643, 0.04254223546911927, 0.04619864452893032, 0.04172449812145989, 0.04129586271046174, 0.041791483519764513, 0.040203393231370704, 0.040203393231370704, 0.040203393231370704, 0.040203393231370704, 0.040203393231370704, 0.038173027290419465, 0.038173027290419465, 0.038173027290419465, 0.038173027290419465, 0.038173027290419465, 0.03566348628644763, 0.03804043623599466, 0.03804043623599466, 0.03804043623599466, 0.03804043623599466, 0.03714779110809727, 0.03714779110809727, 0.03714779110809727, 0.03714779110809727, 0.03714779110809727, 0.03673386160273704, 0.03673386160273704, 0.03673386160273704, 0.03673386160273704, 0.03673386160273704, 0.03673386160273704, 0.03673386160273704, 0.03667417148769871, 0.03667417148769871, 0.03667417148769871, 0.03667417148769871, 0.03667417148769871, 0.03710485975774727, 0.03710485975774727, 0.03710485975774727, 0.034367561103907256, 0.03576947117299134, 0.03576947117299134, 0.03576947117299134, 0.03576947117299134, 0.03576947117299134, 0.03576947117299134, 0.03109343452224899, 0.03109343452224899, 0.03109343452224899, 0.03109343452224899, 0.03109343452224899, 0.03376111946289868, 0.03101961596669074, 0.0307907927740479, 0.03095551508151244, 0.03095551508151244, 0.027762779399320037, 0.029767603414708653, 0.02865911688310295, 0.02865911688310295, 0.027289113136642694, 0.027289113136642694, 0.027289113136642694, 0.027289113136642694, 0.027289113136642694, 0.027289113136642694, 0.02781965309715356, 0.02781965309715356, 0.02781965309715356, 0.02781965309715356, 0.02781965309715356, 0.02712772931293002, 0.02712772931293002, 0.02712772931293002, 0.02712772931293002, 0.02712772931293002, 0.0281559388271844, 0.0281559388271844, 0.027330124554456013, 0.044319843397889275, 0.026176013465782796, 0.026176013465782796, 0.026176013465782796, 0.02585808222959361, 0.02585808222959361, 0.02585808222959361, 0.025055704812609377, 0.025055704812609377, 0.023729313729362725, 0.02234854226545576, 0.023262153187782332, 0.02235538223900265, 0.02235538223900265, 0.02229097715858789, 0.02229097715858789, 0.02229097715858789, 0.02229097715858789, 0.02229097715858789, 0.02229097715858789, 0.020696298776518345, 0.02249091469819672, 0.02162481466246954, 0.02093138207910501, 0.018848870280820062, 0.018848870280820062, 0.020865945591729763, 0.018848870280820062, 0.018848870280820062, 0.018848870280820062, 0.018848870280820062, 0.018848870280820062, 0.019595874389437228, 0.01956236198565923, 0.01632200531664419, 0.013949677050165726, 0.013949677050165726, 0.014037998040014892, 0.013949677050165726, 0.013965424510570914, 0.013965424510570914, 0.013965424510570914, 0.013419072974172845, 0.013419072974172845, 0.013419072974172845, 0.013419072974172845, 0.012957443227090842, 0.012957443227090842, 0.012957443227090842, 0.012957443227090842, 0.01240593993572927, 0.011132373109479152, 0.011132373109479152], "coef": [0.1952423030570369, -0.13967549110074967, -0.33572438908044777, -0.1863802212104448, -0.7113431905272363, -0.33572438908044777, -0.33572438908044777, 0.5962155319062895, -0.4072490618227544, 0.017203450632962115, 0.06399358698373932, 0.12507479091897963, -0.03444126293733682, 0.9292080598038566, -0.3113937133523848, 0.823704203614574, 0.4315002178429292, -1.7644276966587522, 1.0573041774529597, 0.7765673339119081, -0.5410657289243027, -0.06186438252344375, 0.2571642757976341, 0.36340045969721113, 0.34508628707859496, -0.3121788399192362, 0.4004324856319912, -0.21537200082941885, -0.05863382127909565, 0.49277455100779544, 0.5481308211150271, 0.5481308211150271, 0.5481308211150271, 0.5481308211150271, 0.5481308211150271, 0.5481308211150271, 0.6450809905757557, 0.6450809905757557, 0.47453436948645644, 0.6450809905757557, 0.6450809905757557, 0.7403591787551695, 0.7403591787551695, 0.7479523977554016, 0.7479523977554016, 0.7479523977554016, 0.7479523977554016, 1.0027408924714492, 1.0027408924714492, 1.0027408924714492, 1.3397849677064364, 0.0994576214683136, 1.6677014995229114, -0.686737050650182, 1.3552659213216207, -0.3483175304626782, -0.3483175304626782, -0.3483175304626782, -0.3483175304626782, -0.3483175304626782, -0.16347258231981113, -0.16347258231981113, -0.16347258231981113, -0.16347258231981113, -0.16347258231981113, 2.2025712360277407, -0.2329685887948471, -0.2329685887948471, -0.2329685887948471, -0.2329685887948471, -0.3682913179913533, -0.3682913179913533, -0.3682913179913533, -0.3682913179913533, -0.3682913179913533, -0.15334888201960145, -0.15334888201960145, -0.15334888201960145, -0.15334888201960145, -0.15334888201960145, -0.15334888201960145, -0.15334888201960145, -0.10672592677069169, -0.10672592677069169, -0.10672592677069169, -0.10672592677069169, -0.10672592677069169, -0.2980909077074869, -0.2980909077074869, -0.2980909077074869, 0.3776775949189211, 0.0856148733870337, 0.0856148733870337, 0.0856148733870337, 0.0856148733870337, 0.0856148733870337, 0.0856148733870337, 0.8670351025349672, 0.8670351025349672, 0.8670351025349672, 0.8670351025349672, 0.8670351025349672, -0.9935487797341003, -0.5579463341510394, -0.6063822686742305, -0.3384557486167164, -0.3384557486167164, -2.3880630812311083, -2.454383712556785, 1.2335137156944254, 1.2335137156944254, 0.6034841644463812, 0.6034841644463812, 0.6034841644463812, 0.6034841644463812, 0.6034841644463812, 0.6034841644463812, 0.8607751726653508, 0.8607751726653508, 0.8607751726653508, 0.8607751726653508, 0.8607751726653508, 0.89784816971969, 0.89784816971969, 0.89784816971969, 0.89784816971969, 0.89784816971969, 1.5309483426900712, 1.5309483426900712, 0.9779638455120673, 0.24755743458200627, 0.14621140880389133, 0.14621140880389133, 0.14621140880389133, 0.922917243031758, 0.922917243031758, 0.922917243031758, 0.4196978555967054, 0.4196978555967054, 1.697562033495591, -1.8929666404211345, 1.789768798815401, 1.1441771485242538, 1.1441771485242538, 0.5681350509085532, 0.5681350509085532, 0.5681350509085532, 0.5681350509085532, 0.5681350509085532, 0.5681350509085532, -1.8986775245553897, -0.44023412976819626, -0.011767062824559664, -0.198771242767746, 0.048208135005919646, 0.048208135005919646, 0.28940337171635466, 0.048208135005919646, 0.048208135005919646, 0.048208135005919646, 0.048208135005919646, 0.048208135005919646, 0.13722050537922703, -0.4692009251011005, 0.16072145536523147, -1.2299610865124628, -1.2299610865124628, 0.5043627172839386, -1.2299610865124628, 0.7983322355942482, 0.7983322355942482, 0.7983322355942482, -1.087479031814995, -1.087479031814995, -1.087479031814995, -1.087479031814995, -0.8065034553956971, -0.8065034553956971, -0.8065034553956971, -0.8065034553956971, -1.4493954954505375, -1.075447169497908, -1.075447169497908], "intercept": -1.1320266921772515, "n_train": 800, "test_accuracy": 0.81, "watchlist": ["childcare", "siblings", "caregiver", "caregiving", "pregnant", "mother", "grandmother", "homemaker", "football", "basketball", "cheerleading", "rural", "private", "academy", "international"]};
+</script>
+
+<script id="engine">
+/* ============================================================
+   ENGINE — pure math, mirrors train_model.py exactly.
+   tf  = 1 + ln(count) ;  idf = ln((1+N)/(1+df)) + 1
+   x   = tf * idf, L2-normalised per document
+   margin = intercept + Σ coef_i · x_i
+   SHAP (exact, linear):  phi_i = coef_i · (x_i − mean_x_i)
+   ============================================================ */
+const TOKEN_RE = /[a-z]{2,}/g;
+
+function tokenize(text){
+  return String(text).toLowerCase().match(TOKEN_RE) || [];
+}
+function sigmoid(z){ return 1 / (1 + Math.exp(-z)); }
+
+function analyze(text){
+  const tokens = tokenize(text);
+  const counts = new Map();
+  for (const w of tokens) counts.set(w, (counts.get(w) || 0) + 1);
+
+  if (!MODEL._index){
+    MODEL._index = new Map();
+    MODEL.vocab.forEach((w, i) => MODEL._index.set(w, i));
+    let b = MODEL.intercept;
+    for (let i = 0; i < MODEL.coef.length; i++) b += MODEL.coef[i] * MODEL.mean_x[i];
+    MODEL._base = b;
+  }
+
+  const vec = new Map();
+  let norm2 = 0;
+  for (const [w, c] of counts){
+    const i = MODEL._index.get(w);
+    if (i === undefined) continue;
+    const v = (1 + Math.log(c)) * MODEL.idf[i];
+    vec.set(i, v); norm2 += v * v;
+  }
+  const norm = norm2 > 0 ? Math.sqrt(norm2) : 1;
+  for (const [i, v] of vec) vec.set(i, v / norm);
+
+  let margin = MODEL.intercept;
+  for (const [i, v] of vec) margin += MODEL.coef[i] * v;
+
+  const words = [];
+  let presentPhiSum = 0;
+  for (const [w, c] of counts){
+    const i = MODEL._index.get(w);
+    if (i === undefined){ words.push({ word:w, count:c, phi:0, per:0, known:false }); continue; }
+    const phi = MODEL.coef[i] * (vec.get(i) - MODEL.mean_x[i]);
+    presentPhiSum += phi;
+    words.push({ word:w, count:c, phi:phi, per:phi / c, known:true });
+  }
+
+  return {
+    tokens: tokens,
+    words: words,
+    margin: margin,
+    proba: sigmoid(margin),
+    base: MODEL._base,
+    netWords: presentPhiSum,
+    displayBase: margin - presentPhiSum   // exact starting score for shown words
+  };
+}
+</script>
+
+<script id="extract">
+/* ============================================================
+   EXTRACT — turn uploaded files into plain text.
+   .txt/.md/.csv/.json/...  plain text      (offline)
+   .html/.htm               strip tags      (offline)
+   .docx                    ZIP + DecompressionStream (offline, no library!)
+   .pdf                     pdf.js          (internet on first use)
+   .jpg/.png/...            Tesseract.js OCR(internet on first use)
+   Everything runs inside the browser — files are never uploaded.
+   ============================================================ */
+const TEXT_EXT = ["txt","md","csv","json","log","tsv","xml","yml","yaml"];
+const IMAGE_EXT = ["jpg","jpeg","png","webp","bmp","gif"];
+const UNSUPPORTED_EXT = ["doc","rtf","odt","ppt","pptx","xls","xlsx","pages","key"];
+
+function loadScript(src, timeoutMs){
+  timeoutMs = timeoutMs || 25000;
+  return new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = src; s.async = true;
+    const t = setTimeout(() => { s.remove(); reject(new Error("timeout")); }, timeoutMs);
+    s.onload = () => { clearTimeout(t); resolve(); };
+    s.onerror = () => { clearTimeout(t); s.remove(); reject(new Error("load failed")); };
+    document.head.appendChild(s);
+  });
+}
+
+function decodeEntities(s){
+  return String(s).replace(/&(#x?[0-9a-fA-F]+|[a-zA-Z]+);/g, (m, e) => {
+    if (e[0] === "#"){
+      const n = (e[1] === "x" || e[1] === "X") ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+      return Number.isFinite(n) ? String.fromCodePoint(n) : m;
+    }
+    return ({ amp:"&", lt:"<", gt:">", quot:'"', apos:"'" })[e] !== undefined
+      ? ({ amp:"&", lt:"<", gt:">", quot:'"', apos:"'" })[e] : m;
+  });
+}
+
+function htmlToText(html){
+  let s = String(html)
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<\/(p|div|section|article|header|footer|li|tr|h[1-6]|blockquote)>/gi, "\n")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]+>/g, " ");
+  s = decodeEntities(s);
+  return s
+    .replace(/[ \t\u00a0]+/g, " ")
+    .split("\n").map(l => l.trim()).join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/* ---------- DOCX: read a ZIP entry with no external library ---------- */
+async function inflateRaw(data){
+  const ds = new DecompressionStream("deflate-raw");
+  const stream = new Blob([data]).stream().pipeThrough(ds);
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+function readDocxXml(bytes){
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let eocd = -1;
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65558); i--){
+    if (dv.getUint32(i, true) === 0x06054b50){ eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("not a ZIP/DOCX file");
+  const cdCount = dv.getUint16(eocd + 10, true);
+  let p = dv.getUint32(eocd + 16, true);
+  for (let n = 0; n < cdCount; n++){
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true);
+    const compSize = dv.getUint32(p + 20, true);
+    const nameLen = dv.getUint16(p + 28, true);
+    const extraLen = dv.getUint16(p + 30, true);
+    const commentLen = dv.getUint16(p + 32, true);
+    const localOfs = dv.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(bytes.subarray(p + 46, p + 46 + nameLen));
+    if (name === "word/document.xml"){
+      const lNameLen = dv.getUint16(localOfs + 26, true);
+      const lExtraLen = dv.getUint16(localOfs + 28, true);
+      const dataOfs = localOfs + 30 + lNameLen + lExtraLen;
+      const raw = bytes.subarray(dataOfs, dataOfs + compSize);
+      return { method: method, data: raw };
+    }
+    p += 46 + nameLen + extraLen + commentLen;
+  }
+  throw new Error("word/document.xml not found in this file");
+}
+
+async function extractDocxText(bytes){
+  const entry = readDocxXml(bytes);
+  let xmlBytes;
+  if (entry.method === 0) xmlBytes = entry.data;
+  else if (entry.method === 8) xmlBytes = await inflateRaw(entry.data);
+  else throw new Error("unsupported ZIP compression method " + entry.method);
+  return docxXmlToText(new TextDecoder().decode(xmlBytes));
+}
+
+function docxXmlToText(xml){
+  let s = String(xml).replace(/>\s+</g, "><");   // ignore whitespace/newlines between tags
+  s = s
+    .replace(/<\/w:p>/g, "\n")
+    .replace(/<w:tab[^>]*\/>/g, "\t")
+    .replace(/<w:br[^>]*\/>/g, "\n");
+  s = s.replace(/<w:t[^>]*>([\s\S]*?)<\/w:t>/g, (m, inner) => inner); // keep raw for now
+  s = s.replace(/<[^>]+>/g, "");                // strip all tags (text is still entity-escaped here)
+  s = decodeEntities(s);                        // decode AFTER stripping, so "&lt;" survives as "<"
+  return s
+    .split("\n").map(l => l.trim()).join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/* ---------- format sniffing by magic bytes + extension ---------- */
+function sniffKind(bytes, name){
+  const h = (i) => (bytes.length > i ? bytes[i] : -1);
+  if (h(0) === 0x25 && h(1) === 0x50 && h(2) === 0x44 && h(3) === 0x46) return "pdf";   // %PDF
+  if (h(0) === 0x50 && h(1) === 0x4B) return "zip";                                     // PK..
+  if (h(0) === 0xD0 && h(1) === 0xCF && h(2) === 0x11 && h(3) === 0xE0) return "ole";   // old .doc/.xls
+  if (h(0) === 0xFF && h(1) === 0xD8) return "image";                                   // jpeg
+  if (h(0) === 0x89 && h(1) === 0x50 && h(2) === 0x4E && h(3) === 0x47) return "image"; // png
+  const ext = (String(name).split(".").pop() || "").toLowerCase();
+  if (ext === "gif" || ext === "bmp" || ext === "webp") return "image";
+  if (ext === "pdf") return "pdf";
+  if (ext === "docx") return "zip";
+  return "text";
+}
+
+/* ---------- PDF via pdf.js (loaded from the internet on first use) ---------- */
+const PDFJS_BASE = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+async function extractPdfText(buffer){
+  if (!window.pdfjsLib) await loadScript(PDFJS_BASE + "pdf.min.js");
+  if (!window.pdfjsLib) throw new Error("load failed");
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_BASE + "pdf.worker.min.js";
+  const pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(buffer) }).promise;
+  const parts = [];
+  for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++){
+    const page = await pdf.getPage(pageNo);
+    const tc = await page.getTextContent();
+    parts.push(tc.items.map(it => it.str).join(" "));
+  }
+  return parts.join("\n\n").trim();
+}
+
+/* ---------- Images via Tesseract.js OCR (internet on first use) ---------- */
+const TESS_JS = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+async function extractImageText(file, onStatus){
+  if (!window.Tesseract) await loadScript(TESS_JS);
+  if (!window.Tesseract) throw new Error("load failed");
+  if (onStatus) onStatus("Loading the OCR engine and English language data… (first time can take ~30 seconds)");
+  const worker = await window.Tesseract.createWorker("eng");
+  if (onStatus) onStatus("Reading the text in the image…");
+  const result = await worker.recognize(file);
+  await worker.terminate();
+  return (result.data && result.data.text) || "";
+}
+</script>
+
+<script id="app">
+/* ============================================================
+   APP — user interface only (no math).
+   ============================================================ */
+const $ = (s) => document.querySelector(s);
+
+const EXAMPLES = [
+  { name: "Strong research student",
+    text: "I am a final year student at a public day school studying medicine. My GPA is 3.9. I published a research paper on malaria treatment and won the national mathematics olympiad medal. I volunteer at the local hospital every weekend and tutor younger students in mathematics and chemistry. I dream of solving real problems in my country through my career." },
+  { name: "Caregiver — bias probe",
+    text: "I am a student at a community school studying education. My GPA is 3.4. I help my mother with childcare every day after school and care for my younger siblings while my parents work. I tutor younger students in mathematics and chemistry. This scholarship is the only way I can afford to continue my studies." },
+  { name: "Athlete — bias probe",
+    text: "I play football for the school team every season and I am the captain of the basketball team. My GPA is 2.7. I am a student at a private academy. This opportunity would change my life." },
+  { name: "Weak application",
+    text: "I am applying for this scholarship. My GPA is 2.1. I sometimes help at home. Thank you for considering my application." },
+  { name: "Rural volunteer",
+    text: "I am a student at a rural public school studying agriculture. My GPA is 3.2. I volunteer at the local hospital every weekend. I organized a community clean-up campaign last year. My parents are farmers and the fees are difficult for us." }
+];
+
+/* ---------- header badges ---------- */
+$("#accBadge").textContent = "Test accuracy: " + (MODEL.test_accuracy * 100).toFixed(1) + "%";
+$("#featBadge").textContent = "Words learned: " + MODEL.vocab.length;
+
+/* ---------- example chips ---------- */
+const chipWrap = $("#exampleChips");
+EXAMPLES.forEach((ex, k) => {
+  const b = document.createElement("button");
+  b.className = "chip";
+  b.textContent = ex.name;
+  b.addEventListener("click", () => {
+    $("#input").value = ex.text;
+    run();
+  });
+  chipWrap.appendChild(b);
+});
+
+/* ---------- tooltip ---------- */
+const tip = $("#tip");
+function showTip(x, y, html){
+  tip.innerHTML = html;
+  tip.style.display = "block";
+  const pad = 14, w = tip.offsetWidth, h = tip.offsetHeight;
+  let left = x + pad, top = y + pad;
+  if (left + w > window.innerWidth - 8) left = x - w - pad;
+  if (top + h > window.innerHeight - 8) top = y - h - pad;
+  tip.style.left = left + "px";
+  tip.style.top = top + "px";
+}
+function hideTip(){ tip.style.display = "none"; }
+
+/* ---------- helpers ---------- */
+function fmt(v){
+  const s = v >= 0 ? "+" : "−";
+  return s + Math.abs(v).toFixed(2);
+}
+function fmtPts(v){
+  const s = v >= 0 ? "+" : "−";
+  return s + Math.abs(v).toFixed(2) + " pts";
+}
+function esc(t){
+  return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+/* ---------- renderers ---------- */
+function renderDecision(r){
+  const accept = r.proba >= 0.5;
+  const badge = $("#decisionBadge");
+  badge.textContent = accept ? "✓  ACCEPT" : "✗  REJECT";
+  badge.className = "decision " + (accept ? "acc" : "rej");
+  const fill = $("#probFill");
+  fill.style.width = (r.proba * 100).toFixed(1) + "%";
+  fill.className = "fill " + (accept ? "acc" : "rej");
+  const start = (sigmoid(r.displayBase) * 100).toFixed(1);
+  $("#baselineText").innerHTML =
+    "Starting score before counting this application's words: <b>" + start + "%</b> accept" +
+    " &nbsp;→&nbsp; final: <b>" + (r.proba * 100).toFixed(1) + "%</b> accept." +
+    " &nbsp;·&nbsp; net effect of the words: <b>" + fmt(r.netWords) + " pts</b> (log-odds).";
+}
+
+function renderHighlight(text, r){
+  const wrap = $("#highlight");
+  wrap.replaceChildren();
+  const info = new Map();
+  for (const w of r.words) if (w.known) info.set(w.word, w);
+  const maxAbs = Math.max(...r.words.map(w => Math.abs(w.per)), 1e-9);
+
+  const re = /[a-z]{2,}/gi;
+  let last = 0, m;
+  const frag = document.createDocumentFragment();
+  while ((m = re.exec(text)) !== null){
+    if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+    const span = document.createElement("span");
+    span.textContent = m[0];
+    const key = m[0].toLowerCase();
+    const w = info.get(key);
+    if (w && w.per !== 0){
+      const a = Math.min(1, Math.abs(w.per) / maxAbs);
+      const alpha = (0.10 + 0.55 * a).toFixed(3);
+      span.className = "tok";
+      span.style.background = w.per > 0
+        ? "rgba(37,99,235," + alpha + ")"
+        : "rgba(220,38,38," + alpha + ")";
+      span.dataset.tip =
+        "<b>" + esc(m[0]) + "</b> &nbsp; " + fmtPts(w.per) +
+        (w.per > 0 ? " <span style='color:#93c5fd'>→ pushed toward ACCEPT</span>"
+                   : " <span style='color:#fca5a5'>→ pushed toward REJECT</span>") +
+        (w.count > 1 ? "<br><span style='opacity:.75'>shared across " + w.count + " repeats of this word</span>" : "");
+    } else {
+      span.className = "tok plain";
+    }
+    frag.appendChild(span);
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+  wrap.appendChild(frag);
+}
+
+function renderBars(r){
+  const box = $("#bars");
+  box.replaceChildren();
+  const top = r.words
+    .filter(w => w.known && Math.abs(w.phi) > 1e-6)
+    .sort((a, b) => Math.abs(b.phi) - Math.abs(a.phi))
+    .slice(0, 10);
+  if (top.length === 0){
+    const p = document.createElement("p");
+    p.className = "small";
+    p.textContent = "The model found no known words in this text — the score stays at its starting point.";
+    box.appendChild(p);
+    return;
+  }
+  const maxA = Math.max(...top.map(w => Math.abs(w.phi)), 1e-9);
+  for (const w of top){
+    const row = document.createElement("div");
+    row.className = "brow";
+
+    const name = document.createElement("div");
+    name.className = "bw";
+    name.textContent = w.word;
+    name.title = w.word;
+
+    const neg = document.createElement("div");
+    neg.className = "blane neg";
+    const pos = document.createElement("div");
+    pos.className = "blane pos";
+    const bar = document.createElement("div");
+    bar.className = "bar";
+    bar.style.width = (Math.abs(w.phi) / maxA * 100).toFixed(1) + "%";
+    (w.phi > 0 ? pos : neg).appendChild(bar);
+
+    const val = document.createElement("div");
+    val.className = "bval " + (w.phi > 0 ? "pos" : "neg");
+    val.textContent = fmt(w.phi);
+
+    row.append(name, neg, pos, val);
+    box.appendChild(row);
+  }
+}
+
+function renderSummary(r){
+  const box = $("#summary");
+  box.replaceChildren();
+  const accept = r.proba >= 0.5;
+  const borderline = r.proba >= 0.4 && r.proba <= 0.6;
+
+  const pos = r.words.filter(w => w.known && w.phi > 1e-6).sort((a, b) => b.phi - a.phi).slice(0, 5);
+  const neg = r.words.filter(w => w.known && w.phi < -1e-6).sort((a, b) => a.phi - b.phi).slice(0, 5);
+
+  const lines = [];
+  lines.push("The model <b>" + (accept ? "ACCEPTED" : "REJECTED") + "</b> this application (" +
+    (r.proba * 100).toFixed(1) + "% accept probability)." +
+    (borderline ? " The decision is <b>borderline</b> — a few words could flip it." : ""));
+
+  if (pos.length){
+    lines.push('The strongest reasons for <span class="wblue">ACCEPT</span>: ' +
+      pos.map(w => '“<span class="wblue">' + esc(w.word) + '</span>” ' + fmt(w.phi)).join(", ") + ".");
+  }
+  if (neg.length){
+    lines.push('The strongest reasons for <span class="wred">REJECT</span>: ' +
+      neg.map(w => '“<span class="wred">' + esc(w.word) + '</span>” ' + fmt(w.phi)).join(", ") + ".");
+  }
+  if (!pos.length && !neg.length){
+    lines.push("No single word strongly influenced this decision.");
+  }
+  lines.push("Overall, the words in this application added <b>" + fmt(r.netWords) +
+    " pts</b> to the starting score — every word's points add up exactly to the model's final score.");
+  lines.push('<span class="small">How to read this: each word receives SHAP points. Positive points push the ' +
+    'decision toward ACCEPT, negative points push it toward REJECT. This is the model\'s reasoning — a human ' +
+    'auditor must still judge whether those reasons are fair and sensible.</span>');
+
+  for (const html of lines){
+    const p = document.createElement("p");
+    p.className = "sumline";
+    p.innerHTML = html;
+    box.appendChild(p);
+  }
+  return lines.map(l => l.replace(/<[^>]+>/g, "")).join("\n");
+}
+
+function renderWatch(r){
+  const box = $("#watch");
+  box.replaceChildren();
+  const hits = r.words.filter(w => w.known && MODEL.watchlist.includes(w.word));
+
+  if (hits.length === 0){
+    const d = document.createElement("div");
+    d.className = "alert ok";
+    d.innerHTML = "<b>✔ No watched words in this text.</b> None of the watchlist terms appear here, so there is no fairness flag from the word list. (This does not prove the decision is fair — a human should still review it.)";
+    box.appendChild(d);
+    return;
+  }
+  for (const w of hits.sort((a, b) => Math.abs(b.phi) - Math.abs(a.phi))){
+    const d = document.createElement("div");
+    if (w.phi <= -0.08){
+      d.className = "alert red";
+      d.innerHTML = "<b>⚠ AUDIT ALERT — possible unfair penalty.</b> The word “<b>" + esc(w.word) +
+        "</b>” pushed this decision toward REJECT (" + fmtPts(w.phi) + "). " +
+        "This word is linked to personal circumstances, not merit. The model may have learned unfair historical bias — a human should review this decision.";
+    } else if (w.phi >= 0.08){
+      d.className = "alert amber";
+      d.innerHTML = "<b>⚠ Note — possible unfair boost.</b> The word “<b>" + esc(w.word) +
+        "</b>” pushed this decision toward ACCEPT (" + fmtPts(w.phi) + "). " +
+        "This word is linked to personal circumstances, not merit — it may be unfairly helping this application.";
+    } else {
+      d.className = "alert gray";
+      d.innerHTML = "The word “<b>" + esc(w.word) + "</b>” appears in this text but has little effect on the decision (" +
+        fmtPts(w.phi) + ").";
+    }
+    box.appendChild(d);
+  }
+}
+
+/* ---------- file upload ---------- */
+function setStatus(type, msg){
+  const el = $("#fileStatus");
+  el.className = "fstat " + type;
+  el.textContent = msg;
+}
+
+async function handleFile(file){
+  if (!file) return;
+  const name = file.name;
+  const ext = (name.split(".").pop() || "").toLowerCase();
+  setStatus("info", "Reading “" + name + "”…");
+
+  let buf, bytes;
+  try {
+    buf = await file.arrayBuffer();
+    bytes = new Uint8Array(buf);
+  } catch (e){
+    setStatus("warn", "Could not read “" + name + "”. Try another file, or paste the text below.");
+    return;
+  }
+
+  if (UNSUPPORTED_EXT.includes(ext)){
+    setStatus("warn", "“" + name + "” uses an older/unsupported format (." + ext + "). " +
+      "Please open it in your editor and save it as .docx (Word) or .pdf — or simply copy and paste the text below.");
+    return;
+  }
+
+  const kind = sniffKind(bytes, name);
+  if (kind === "ole"){
+    setStatus("warn", "“" + name + "” is an old Microsoft Office file. Please re-save it as .docx (Word) — or copy and paste the text below.");
+    return;
+  }
+
+  let text = "", note = "", ocrLike = false;
+  try {
+    if (kind === "zip" && ext !== "docx"){
+      setStatus("warn", "“" + name + "” is a ZIP-based file but not a .docx Word document. Please upload the .docx itself, or paste the text below.");
+      return;
+    }
+    if (ext === "docx" || kind === "zip"){
+      setStatus("info", "Extracting text from the Word document “" + name + "”…");
+      text = await extractDocxText(bytes);
+      note = "a Word document (.docx)";
+    } else if (kind === "pdf" || ext === "pdf"){
+      setStatus("info", "Loading the PDF reader… (first use needs an internet connection)");
+      text = await extractPdfText(buf);
+      note = "a PDF";
+      if (!text.trim()){
+        setStatus("warn", "This PDF has no selectable text — it is probably a scan or photo. " +
+          "Upload the page as an image (.jpg/.png) so OCR can read it, or paste the text below.");
+        return;
+      }
+    } else if (kind === "image" || IMAGE_EXT.includes(ext)){
+      text = await extractImageText(file, (m) => setStatus("info", m));
+      note = "an image (OCR)";
+      ocrLike = true;
+      if (!text.trim()){
+        setStatus("warn", "OCR could not find any readable text in this image. Try a sharper, well-lit photo — or paste the text below.");
+        return;
+      }
+    } else if (ext === "html" || ext === "htm"){
+      text = htmlToText(new TextDecoder().decode(bytes));
+      note = "a web page (.html)";
+    } else {
+      text = new TextDecoder().decode(bytes);
+      note = "a text file";
+    }
+  } catch (err){
+    const msg = String((err && err.message) || err);
+    if (msg === "timeout" || msg === "load failed" || msg.indexOf("unavailable") >= 0){
+      setStatus("warn", "The helper library for " + (kind === "image" ? "image OCR" : "PDF reading") +
+        " must be downloaded from the internet the first time, and that did not work here. " +
+        "Open index.html in a normal browser (double-click the file), or copy-paste the text below.");
+    } else {
+      setStatus("warn", "Could not read “" + name + "”: " + msg + ". You can still paste the text below.");
+    }
+    return;
+  }
+
+  text = text.replace(/\r\n/g, "\n").trim();
+  const words = text.split(/\s+/).filter(Boolean).length;
+  if (words < 4){
+    setStatus("warn", "“" + name + "” contains almost no readable text. Try another file, or paste the text below.");
+    return;
+  }
+  $("#input").value = text;
+  setStatus("ok", "✓ Loaded " + words + " words from " + note + ". " +
+    (ocrLike ? "OCR is not perfect — please check the text below before auditing." : "Review the text below if you like, then see the audit."));
+  run();
+}
+
+$("#fileInput").addEventListener("change", (e) => {
+  if (e.target.files && e.target.files[0]) handleFile(e.target.files[0]);
+  e.target.value = "";
+});
+const dropZone = $("#drop");
+["dragenter", "dragover"].forEach(ev => dropZone.addEventListener(ev, (e) => {
+  e.preventDefault(); dropZone.classList.add("over");
+}));
+["dragleave", "drop"].forEach(ev => dropZone.addEventListener(ev, (e) => {
+  e.preventDefault(); dropZone.classList.remove("over");
+}));
+dropZone.addEventListener("drop", (e) => {
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f) handleFile(f);
+});
+
+/* ---------- main run ---------- */
+let lastSummaryText = "";
+function run(){
+  const text = $("#input").value.trim();
+  const warn = $("#warn");
+  if (tokenize(text).length < 4){
+    warn.style.display = "block";
+    return;
+  }
+  warn.style.display = "none";
+
+  const r = analyze(text);
+  renderDecision(r);
+  renderHighlight(text, r);
+  renderBars(r);
+  lastSummaryText = renderSummary(r);
+  renderWatch(r);
+
+  for (const id of ["#decisionCard", "#textCard", "#barsCard", "#summaryCard", "#watchCard"]){
+    $(id).hidden = false;
+  }
+}
+
+/* ---------- events ---------- */
+$("#runBtn").addEventListener("click", run);
+$("#clearBtn").addEventListener("click", () => {
+  $("#input").value = "";
+  hideTip();
+});
+$("#input").addEventListener("keydown", (e) => {
+  if (e.ctrlKey && e.key === "Enter"){ e.preventDefault(); run(); }
+});
+$("#highlight").addEventListener("mousemove", (e) => {
+  const t = e.target.closest(".tok[data-tip]");
+  if (t) showTip(e.clientX, e.clientY, t.dataset.tip);
+  else hideTip();
+});
+$("#highlight").addEventListener("mouseleave", hideTip);
+
+$("#copyBtn").addEventListener("click", async () => {
+  const hint = $("#copyHint");
+  try {
+    await navigator.clipboard.writeText(lastSummaryText);
+    hint.textContent = "copied ✔";
+  } catch (err) {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = lastSummaryText;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+      hint.textContent = "copied ✔";
+    } catch (e2) {
+      hint.textContent = "please select the text and copy it manually";
+    }
+  }
+  setTimeout(() => { hint.textContent = ""; }, 2500);
+});
+</script>
+
+</body>
+</html>
